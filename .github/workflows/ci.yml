@@ -1,0 +1,109 @@
+# Builds and tests on real Windows and macOS runners, and publishes installable
+# artifacts (Windows single-file installer, macOS app bundle) for every push.
+name: ci
+
+# The Rust workspace lives in app/; all run steps execute there.
+defaults:
+  run:
+    working-directory: app
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - name: Unit + integration tests (core, platform, daemon)
+        run: cargo test -p cadence-core -p cadence-platform -p cadenced --features cadenced/vendored-openssl
+      - name: Clippy
+        run: cargo clippy -p cadence-core -p cadence-platform -p cadenced --features cadenced/vendored-openssl -- -D warnings
+      - name: Self-test of OS integrations (no interactive desktop on CI → informational)
+        if: runner.os != 'Linux'
+        continue-on-error: true
+        run: cargo run -p cadenced --features vendored-openssl -- selftest
+
+  windows-release:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Daemon
+        run: cargo build --release -p cadenced --features vendored-openssl
+      - name: Dashboard
+        working-directory: app/ui
+        run: |
+          npm ci
+          npm run build
+          cargo build --release -p cadence-guard-ui --features tauri/custom-protocol
+      - name: Single-file installer
+        shell: bash
+        run: |
+          mkdir -p payload
+          cp target/release/cadenced.exe target/release/cadence-guard.exe payload/
+          cp "$(find ~/.cargo/registry/src -path '*webview2-com-sys*/x64/WebView2Loader.dll' | head -1)" payload/
+          cd installer
+          CADENCE_PAYLOAD_DIR="$GITHUB_WORKSPACE/app/payload" cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CadenceGuard-Windows-x64
+          path: app/installer/target/release/CadenceGuard-Windows-x64.exe
+
+  macos-release:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      # Optional: add repository secrets to get a Developer-ID-signed, notarized DMG.
+      # Without them the DMG is ad-hoc signed (right-click › Open on first launch).
+      - name: Import signing certificate
+        if: ${{ env.CERT != '' }}
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          CERT_PW: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          echo "$CERT" | base64 --decode > cert.p12
+          security create-keychain -p ci build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci build.keychain
+          security import cert.p12 -k build.keychain -P "$CERT_PW" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci build.keychain
+          rm cert.p12
+      - name: Build DMG
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: packaging/macos/build-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CadenceGuard-macOS-dmg
+          path: app/CadenceGuard-macOS-*.dmg

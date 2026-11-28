@@ -26,8 +26,12 @@ Cadence Guard is a cross-platform (Windows and macOS) service that keeps checkin
 
 ## Download the app
 
-**Windows:** download `CadenceGuard-Windows-x64.exe` from the **[latest release](https://github.com/adatta002-meow/contauth/releases/latest)** and accept the administrator prompt.
-**macOS:** download `CadenceGuard-Windows-macOS.zip` from the same release and follow the macOS steps inside, or build from source (below).
+| Platform | Download |
+|---|---|
+| Windows 10/11 (x64) | [**CadenceGuard-Windows-x64.exe**](https://github.com/adatta002-meow/contauth/raw/main/downloads/CadenceGuard-Windows-x64.exe): single-file installer, accept the administrator prompt |
+| Windows + macOS bundle | [**CadenceGuard-Windows-macOS.zip**](https://github.com/adatta002-meow/contauth/raw/main/downloads/CadenceGuard-Windows-macOS.zip): includes the macOS build-and-install scripts (the macOS app must be built on a Mac; see below) |
+
+SHA-256 checksums are in [`downloads/SHA256SUMS.txt`](downloads/SHA256SUMS.txt).
 
 > **Safety:** a fresh install runs in **monitor-only** mode and never locks. Protection turns on only after you enable it and confirm with Windows Hello / Touch ID. Emergency off switch: `cadenced disable`, or create a file named `DISABLE` in the state directory. The binaries are not code-signed, so Windows SmartScreen and macOS Gatekeeper will warn on first run.
 
@@ -62,6 +66,7 @@ app/          Cadence Guard source (Rust workspace + Tauri/React dashboard + ins
 evaluation/   real-data evaluation: scripts, results (JSON) and figures
 dataset/      dataset provenance and download instructions (raw data not redistributed)
 report/       CSE400C report (PDF + Word), figures and the report generator
+downloads/    ready-to-run Windows installer and Windows + macOS bundle
 ```
 
 ## Build from source

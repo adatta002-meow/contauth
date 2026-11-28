@@ -1,0 +1,24 @@
+[package]
+name = "cadence-guard-ui"
+description = "Cadence Guard desktop dashboard (Tauri v2): unprivileged UI talking to the service over the encrypted IPC channel."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "cadence_guard_ui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cadence-guard"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+cadence-core = { path = "../../crates/cadence-core" }
+cadence-platform = { path = "../../crates/cadence-platform" }
+tauri = { version = "2", features = [] }
+serde.workspace = true
+serde_json.workspace = true

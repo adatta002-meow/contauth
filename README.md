@@ -1,110 +1,97 @@
-# ContAuth: Continuous Authentication for Web Sessions
+# ContAUTH — Cadence Guard
 
-Capstone B (CSE400B) system: *Continuous Authentication for Web Sessions Using Behavioral Biometrics and Zero Trust Controls.*
+**Continuous Authentication for Web Sessions Using Behavioral Biometrics and Zero Trust Controls**
 
-A Flask + SQLite web app that keeps checking, every 30 seconds, that the person using a session is the person who logged in, and responds through a four-tier Zero Trust policy.
+CSE400C Capstone Project · Department of Computer Science and Engineering · East West University, Dhaka, Bangladesh
+
+| Team | ID |
+|---|---|
+| Amit Datta | 2022-2-60-002 |
+| Dina Mandol | 2023-1-60-153 |
+| Abid Hossain Asif | 2022-1-60-042 |
+
+**Supervisor:** Dr. Md. Hasanul Ferdaus, Assistant Professor, Department of CSE, East West University
+
+---
+
+## What it is
+
+Cadence Guard is a cross-platform (Windows and macOS) service that keeps checking, while you work, that the person at the keyboard and mouse is still the device owner. It protects the desktop session and every signed-in web session in its browser, following zero-trust principles of continuous verification and graded response.
+
+- **Zero-keylogger by design.** Inside the OS input hook, every key is reduced to one of 8 keyboard zones and the key code is discarded. No component can record what you type.
+- **Four behavioral dimensions.** Keystroke dynamics, mouse kinematics, error recovery and application-switching cadence: 56 features per window, conditioned on an 8-slot time-of-day model.
+- **On-device learning.** Isolation Forest and LOF first, then a 1D-CNN + Bi-GRU embedding (ONNX). Nothing leaves the device.
+- **Trust score and safe response.** An EWMA trust score (0–100) drives step-up (Windows Hello / Touch ID) and locking. Every lock passes through one rate-limited safety gate.
+- **Encrypted.** SQLCipher vault with its key sealed by DPAPI / Keychain; processes talk over a Noise_NK encrypted channel.
+
+## Download the app
+
+**Windows:** download `CadenceGuard-Windows-x64.exe` from the **[latest release](https://github.com/adatta002-meow/contauth/releases/latest)** and accept the administrator prompt.
+**macOS:** download `CadenceGuard-Windows-macOS.zip` from the same release and follow the macOS steps inside, or build from source (below).
+
+> **Safety:** a fresh install runs in **monitor-only** mode and never locks. Protection turns on only after you enable it and confirm with Windows Hello / Touch ID. Emergency off switch: `cadenced disable`, or create a file named `DISABLE` in the state directory. The binaries are not code-signed, so Windows SmartScreen and macOS Gatekeeper will warn on first run.
+
+## Key results (590 real typists, public dataset)
+
+| Measure | Result |
+|---|---|
+| Information discarded per keystroke by the 8-zone mapping | **1.92 of 4.47 bits** (426,814 real keystrokes) |
+| Mean EER, 1 window (≈35 keystrokes) | **13.7%** (key-level baseline: 43.2%) |
+| Mean EER, 3 windows | **9.3%** (baseline: 38.6%) |
+| Mean EER, 5 windows (≈175 keystrokes) | **6.2%** (baseline: 33.6%) |
+| Automated tests | 55 passing |
+| Service idle footprint | ≈11.5 MB RAM, ≈0% CPU |
+
+EER = equal error rate (lower is better). These numbers measure the privacy-preserving zone representation with a scaled-Manhattan detector under short enrollment. The full deployed pipeline has **not** yet been evaluated on real users; see Chapter 5 of the report.
+
+## Previous version (Capstone B)
+
+The earlier Capstone B (CSE400B) web application (Flask + SQLite, browser capture, CMU keystroke benchmark) that used to live in this repository is preserved unchanged on the [`capstone-b`](https://github.com/adatta002-meow/contauth/tree/capstone-b) branch.
+
+## Repository layout
 
 ```
-Browser (capture.js)          Flask app                         ML layer                 SQLite
- keystroke timing  ─┐   POST /api/behavior                 population baseline       users, sessions
- pointer movement   ├─► every 30 s  ─► feature extraction ─► (Capstone B dataset)  ─► windows (+features)
- clicks, scroll     │                  (features.py)        personal model + per-   profiles, devices
- idle, focus       ─┘                        │              user threshold (ET+LR)    events (audit)
-                                             ▼
-                              Zero Trust engine (policy.py)
-                Risk = 0.70·B + 0.10·C + 0.10·D + 0.10·S  + hard overrides
-            LOW ≤30 allow · MEDIUM ≤60 monitor · HIGH ≤80 step-up · CRITICAL terminate + lock
+app/          Cadence Guard source (Rust workspace + Tauri/React dashboard + installers)
+  crates/cadence-core       OS-independent core: zones, features, ML, trust, strikes, IPC
+  crates/cadence-platform   Windows hooks / macOS event tap, step-up, key stores
+  crates/cadenced           service + agent binary, vault, ONNX, CLI
+  ui/                       Tauri v2 + React dashboard
+  installer/                single-file Windows installer
+  packaging/                macOS (.dmg build, LaunchDaemon) and Windows scripts
+  tools/train_embedding.py  offline embedding training
+evaluation/   real-data evaluation: scripts, results (JSON) and figures
+dataset/      dataset provenance and download instructions (raw data not redistributed)
+report/       CSE400C report (PDF + Word), figures and the report generator
 ```
 
-## Run it
-
-Live web version: https://claude.ai/artifact/KAb1aZAwSASBqGaHgyrKzj (source in `web/`).
-
-Desktop agent (continuous authentication for the whole machine, not just a web page): see **[contauth/agent/README.md](contauth/agent/README.md)** — `python -m contauth.agent`. Windows users: **[WINDOWS_QUICKSTART.md](WINDOWS_QUICKSTART.md)**.
-
-To put the server version on the internet, see **[DEPLOY.md](DEPLOY.md)** (free Render deploy, about 10 minutes).
-
+## Build from source
 
 ```bash
-pip install -r requirements.txt
-python -m contauth.ml.train                 # trains + writes reports/benchmark.md (~1 min)
-python -m contauth.ml.tune                  # optional: nested model selection, reports/tuning.md (~10 min)
-flask --app contauth create-admin admin     # prompts for a password
-CA_SECRET_KEY=change-me flask --app contauth run
+cd app
+cargo test -p cadence-core -p cadence-platform -p cadenced   # 55 tests
+cargo build --release -p cadenced                            # service/agent binary
+cd ui && npm install && npm run tauri build                  # dashboard
+# macOS package (on a Mac):  packaging/macos/build-dmg.sh
 ```
 
-Open http://127.0.0.1:5000, register a normal user, and use **Notes** for a few minutes (typing notes generates the behaviour). The admin at `/admin` sees sessions, the risk timeline per window, and the security event log.
+## Reproduce the evaluation
 
-Docker: `docker build -t contauth . && docker run -p 8000:8000 -e CA_SECRET_KEY=change-me -v contauth-data:/srv/instance contauth`
+```bash
+pip install remotezip numpy matplotlib
+python3 evaluation/scripts/fetch_aalto.py data/aalto 600            # range-download 600 participants
+python3 evaluation/scripts/prepare_pairs.py data/aalto data/aalto/aalto_pairs.csv
+app/target/release/cadenced replay data/aalto/aalto_pairs.csv data/aalto/zones \
+    --subject subject --keycode keycode --press press_ms --release release_ms
+python3 evaluation/scripts/eval_aalto.py data/aalto                  # writes results.json
+```
 
-Tests: `python -m pytest -q` (25 tests, including attack scenarios and calibration).
+The evaluation uses a fixed random seed, so re-running it reproduces the numbers above.
 
-## What each layer does
+## Dataset
 
-| Layer | File | Role |
-|---|---|---|
-| Capture | `contauth/static/js/capture.js` | Records event timings + pointer coordinates. Never keys, text or form values. Sends a batch every 30 s and applies the returned decision. |
-| Features | `contauth/features.py` | One definition shared by training and live scoring. 21 rate/timing/ratio features (the original 14 plus 7 chosen by nested selection), 2 s idle threshold (inferred from the dataset). |
-| ML | `contauth/ml/`, `contauth/profiles.py` | Cold start: population Isolation Forest trained on the 705 dataset sessions. After 20 accepted windows: personal Isolation Forest + One-Class SVM. Once other users are enrolled: tuned ExtraTrees + logistic-regression vote against them. Each personal model gets its own decision threshold calibrated on held-out enrollment data (`OPERATING_FAR`, `ONECLASS_FRR`); a score below it lands exactly in the HIGH tier. Retrains every 20 new accepted windows (handles drift). |
-| Zero Trust | `contauth/policy.py` | Weighted risk + hard overrides + tiers. Pure functions, unit-tested. |
-| Enforcement | `contauth/__init__.py` | Session binding, step-up re-authentication, sensitive-route guard, termination, account lock, audit log, admin dashboard. |
+Real typing data from the public **136M Keystrokes** dataset (Dhakal *et al.*, CHI 2018), Aalto University: <https://userinterfaces.aalto.fi/136Mkeystrokes/>. See [`dataset/README.md`](dataset/README.md) for provenance, sampling and licence terms.
 
-## Risk components
+## Report
 
-| | Signal | Value |
-|---|---|---|
-| **B** behaviour | 100 × (1 − genuineness), EWMA-smoothed across windows | 0–100 (cold start capped at 50) |
-| **C** context | IP changed mid-session 70 · IP new for this user 30 | 0–100 |
-| **D** device | User agent/device changed mid-session 100 · new device 40 | 0–100 |
-| **S** session | Sensitive page 30 · session older than 8 h 40 · each failed step-up 25 | 0–100 |
-
-**Hard overrides** (deterministic signals, not statistics): browser changed mid-session → 85 (terminate); scripted input (constant pointer velocity, machine-regular keystrokes, inhuman event rate) → 85 (terminate); IP changed mid-session → 61 (step-up).
-
-**Design choices worth defending in the viva**
-
-- Behaviour alone can reach HIGH (step-up) but never CRITICAL. Killing a session needs corroboration, which keeps statistical false rejects from locking real users out.
-- A behaviour-only HIGH must persist for 2 consecutive windows before step-up (cuts false rejects). Deterministic overrides act at once.
-- Only clean, low-risk windows train the profile. Anomalous or post-alert windows never enter it, so an attacker cannot teach the model.
-- Windows with fewer than 15 events carry no behavioural evidence and keep the previous score rather than being judged.
-
-## Attack scenarios covered (see `tests/test_system.py`)
-
-| Scenario | Detection | Response |
-|---|---|---|
-| A1/A3 Session hijacking, cookie theft (cookie replayed from another browser) | Session binding: user agent mismatch on the next request | Terminate, lock account 15 min, critical event |
-| A2 Replay from another network | IP changed mid-session | Immediate step-up; protected pages blocked until password |
-| A4 Insider at an unlocked workstation | Behaviour diverges from personal profile over consecutive windows | Step-up re-authentication; 3 failures → terminate + lock |
-| A5 Bot / scripted input | Automation heuristics | Terminate + lock |
-
-## Measured performance (honest)
-
-Per-user verification, 10 users, test impostors never seen in training, 5 splits. Every model and threshold choice was made on training data only (`reports/tuning.md`).
-
-| | ROC-AUC | EER |
-|---|---|---|
-| Original: Random Forest, 14 features | 0.767 | 28.1% |
-| **Improved: nested-selected, 21 features** | **0.800** | **25.6%** |
-
-FAR/FRR trade-off with per-user calibrated thresholds (measured on unseen impostors):
-
-| Target FAR | Test FAR | Test FRR (per session) |
-|---|---|---|
-| 1% | 1.6% | 76.2% |
-| 5% | 5.1% | 60.3% |
-| **10% (live default)** | **9.2%** | **48.2%** |
-| 20% | 18.5% | 35.5% |
-| EER point | 25.4% | 27.3% |
-
-Calibrated thresholds hit their FAR targets on unseen people, so `CA_OPERATING_FAR` is a reliable dial. Per-session FRR is high at strict settings. In the live system a false reject costs one password re-entry, only after 2 consecutive below-threshold windows, and never ends the session. One user (`31eed1`) stays near chance in this feature space.
-
-`reports/benchmark.md` has all six models on the original splits (the live model: AUC 0.807, EER 25.3%).
-
-None of this reproduces the 95.5% / 0.983 in the Capstone B report or the 96.7% in the earlier slides. The dataset's figshare and `v0`/`v1` portions are separable with 100% accuracy, because they were recorded differently. Any label tied to the source would score near-perfectly without measuring identity. See `DATA_PROVENANCE.md`.
-
-## Known limitations
-
-- **Dataset granularity.** Training rows are whole sessions; live scoring uses 30-second windows. The population baseline is therefore coarse (cold-start sessions sit at ~35 risk, MEDIUM/monitor). Real discrimination comes from the personal profile built from the user's own windows.
-- **Mobile networks change IPs.** On mobile carriers, the IP override will cause extra step-ups. Relax it to a context score only (`policy.py`) if needed.
-- **Behind a reverse proxy**, wrap the app in werkzeug `ProxyFix` so `remote_addr` is the client's address.
-- Step-up is password re-entry. TOTP/WebAuthn would be the production choice.
-- Set `CA_SECRET_KEY` and `CA_COOKIE_SECURE=true` (HTTPS) outside development.
+- [`report/CSE400C_Report_ContAUTH.pdf`](report/CSE400C_Report_ContAUTH.pdf) — 44 pages, EWU CSE400C template, 36 IEEE references
+- [`report/CSE400C_Report_ContAUTH.docx`](report/CSE400C_Report_ContAUTH.docx) — editable Word version

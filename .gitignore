@@ -1,12 +1,8 @@
-__pycache__/
-*.pyc
-instance/
-.pytest_cache/
-# PyInstaller build artifacts (the app is built per-OS on the target machine)
-build/
+target/
+node_modules/
 dist/
-*.spec.bak
-agent-config.json
-
-# CMU dataset (download via scripts/get_cmu_dataset.sh)
-data/cmu/*.csv
+app/ui/src-tauri/gen/
+*.onnx
+data/
+__pycache__/
+.DS_Store

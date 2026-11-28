@@ -1,0 +1,36 @@
+[package]
+name = "cadenced"
+description = "Cadence Guard daemon: privileged service (vault, trust engine, strike watchdog, alerts, IPC) and per-session agent (hooks, feature extraction, lock, step-up)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "cadenced"
+path = "src/main.rs"
+
+[features]
+default = ["onnx"]
+# Stage-3 embedding model via ONNX Runtime, loaded dynamically at run time
+# (set ORT_DYLIB_PATH or ship onnxruntime.dll / libonnxruntime.dylib next to the binary).
+onnx = ["dep:ort"]
+# Build OpenSSL from source for SQLCipher (use for Windows/macOS release builds).
+vendored-openssl = ["rusqlite/bundled-sqlcipher-vendored-openssl"]
+
+[dependencies]
+cadence-core = { path = "../cadence-core" }
+cadence-platform = { path = "../cadence-platform" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+chrono.workspace = true
+zeroize.workspace = true
+getrandom.workspace = true
+rusqlite = { version = "0.43", default-features = false, features = ["bundled-sqlcipher", "cache"] }
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "hostname", "rustls-tls"] }
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic", "std"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Privileged service: vault, trust engine, strike watchdog. Installed to /Library/LaunchDaemons (root:wheel 0644). -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.cadenceguard.daemon</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Library/Application Support/CadenceGuard/bin/cadenced</string>
+        <string>service</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>1</integer>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>Nice</key>
+    <integer>5</integer>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>ORT_DYLIB_PATH</key>
+        <string>/Library/Application Support/CadenceGuard/bin/libonnxruntime.dylib</string>
+    </dict>
+    <key>StandardErrorPath</key>
+    <string>/Library/Logs/CadenceGuard/daemon.log</string>
+</dict>
+</plist>

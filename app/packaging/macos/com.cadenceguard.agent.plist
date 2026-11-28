@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Per-user agent (event tap, lock, Touch ID). Installed to /Library/LaunchAgents (root:wheel 0644),
+     loaded into every Aqua (GUI) login session. Needs Input Monitoring permission. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.cadenceguard.agent</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Library/Application Support/CadenceGuard/bin/cadenced</string>
+        <string>agent</string>
+    </array>
+    <key>LimitLoadToSessionType</key>
+    <array>
+        <string>Aqua</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>1</integer>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>CADENCE_UI_PATH</key>
+        <string>/Applications/Cadence Guard.app/Contents/MacOS/cadence-guard</string>
+    </dict>
+    <key>StandardErrorPath</key>
+    <string>/tmp/cadence-guard-agent.log</string>
+</dict>
+</plist>

@@ -1,0 +1,24 @@
+[package]
+name = "cadence-installer"
+version = "0.3.0"
+edition = "2021"
+description = "Single-file Windows installer for Cadence Guard"
+build = "build.rs"
+
+[build-dependencies]
+embed-resource = "3"
+
+[[bin]]
+name = "CadenceGuard-Windows-x64"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+panic = "abort"
+
+# Standalone: payload is embedded from the Windows cross-build output.
+[workspace]
